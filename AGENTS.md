@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Keep simulation state and accounting in `src/features/sadan/engine.ts` and the hydrated provider; this isolates demo records from any future live API.
+- Every sidebar module has a leaf route with its own metadata; the root provides shared RTL navigation and state.
+- Record financial movements as append-only entries and reverse them for refunds; keep electronic wallets, cash custody, delivery entitlements and rounding costs separate.
+- Load Leaflet dynamically behind ClientOnly; the mapping library requires browser APIs.

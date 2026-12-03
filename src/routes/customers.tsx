@@ -1,0 +1,5 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { SadanPage } from '@/features/sadan/page';
+import { metadata } from '@/features/sadan/navigation';
+export const Route = createFileRoute('/customers')({ head:()=>metadata('إدارة العملاء'), component:Page });
+function Page(){return <SadanPage page="customers"/>}
