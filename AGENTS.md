@@ -34,3 +34,4 @@ use the editor.
 - Every sidebar module has a leaf route with its own metadata; the root provides shared RTL navigation and state.
 - Record financial movements as append-only entries and reverse them for refunds; keep electronic wallets, cash custody, delivery entitlements and rounding costs separate.
 - Load Leaflet dynamically behind ClientOnly; the mapping library requires browser APIs.
+- Support conversations and read markers use backward-compatible simulation fields and pure support helpers; external replies stay explicitly unsent until a verified live integration replaces the simulation adapter.

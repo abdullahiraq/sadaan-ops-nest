@@ -1,3 +1,4 @@
+import type { SupportDetails } from './support-types';
 export const money = (n: number) => new Intl.NumberFormat('en-US').format(Math.round(n));
 export const statuses = ['جديد','مقبول','قيد التجهيز','جاهز للاستلام','مع المندوب','تم التسليم','ملغى','مرتجع'] as const;
 export type Status = typeof statuses[number];
@@ -7,9 +8,9 @@ export type Item = { productId: string; merchantId: string; name: string; price:
 export type SubOrder = { merchantId: string; invoice: string; status: Status };
 export type Order = { id: string; customerId: string; date: string; status: Status; driverId: string; payment: string; items: Item[]; subs: SubOrder[]; discount: number; service: number; delivery: number; paid: boolean; refunded: boolean };
 export type Entry = { id: string; date: string; orderId: string; account: string; entityId: string; type: string; amount: number; before: number; after: number; description: string };
-export type RecordRow = { id: string; name: string; category: string; amount: number; status: string; date: string; note: string };
+export type RecordRow = { id: string; name: string; category: string; amount: number; status: string; date: string; note: string; support?: SupportDetails };
 export type Settings = { service: number; delivery: number; rounding: number; radius: number; otherFee: number };
-export type State = { merchants: Entity[]; drivers: Entity[]; customers: Entity[]; products: Product[]; orders: Order[]; entries: Entry[]; records: Record<string, RecordRow[]>; settings: Settings };
+export type State = { merchants: Entity[]; drivers: Entity[]; customers: Entity[]; products: Product[]; orders: Order[]; entries: Entry[]; records: Record<string, RecordRow[]>; settings: Settings; readNotifications?: string[] };
 export const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0,8).toUpperCase()}`;
 export function totals(order: Order) { const products = order.items.filter(i => i.available && order.subs.find(s => s.merchantId === i.merchantId)?.status !== 'ملغى').reduce((s,i) => s + i.price*i.quantity,0); const discount = Math.min(order.discount,products); return { products, discount, total: products-discount+order.service+order.delivery }; }
 export function settlement(sales: number, rate: number, step: number) { const commission = sales*rate/100; const entitlement = sales-commission; const payable = step > 0 ? Math.ceil(entitlement/step)*step : entitlement; return { commission, entitlement, payable, rounding: payable-entitlement }; }
