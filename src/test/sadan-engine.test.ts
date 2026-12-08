@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOrder, processPayment, seed, settlement } from "@/features/sadan/engine";
+import { createOrder, processPayment, seed, setLocation, settlement } from "@/features/sadan/engine";
 describe("SADAN accounting", () => {
   it("takes commission on product sales and rounds merchant payable up to 250", () => {
     expect(settlement(100000, 4, 250)).toMatchObject({ commission: 4000, payable: 96000, rounding: 0 });
@@ -15,5 +15,14 @@ describe("SADAN accounting", () => {
     const revenue = next.entries.filter((e) => e.orderId === o.id && e.account === "إيراد سدن");
     expect(revenue.some((e) => e.type.includes("توصيل"))).toBe(false);
     expect(revenue.find((e) => e.type === "رسوم الخدمة")?.amount).toBe(500);
+  });
+  it("moves a merchant to a clicked map position and rejects impossible coordinates", () => {
+    const s = seed();
+    const moved = setLocation(s, "merchants", "M-1", 33.4215, 43.3082);
+    expect(moved.merchants.find((m) => m.id === "M-1")).toMatchObject({ lat: 33.4215, lng: 43.3082 });
+    expect(s.merchants.find((m) => m.id === "M-1")).not.toMatchObject({ lat: 33.4215, lng: 43.3082 });
+    expect(() => setLocation(s, "merchants", "M-1", 95, 43.3)).toThrow("خط العرض غير صالح");
+    expect(() => setLocation(s, "merchants", "M-1", 33.4, 190)).toThrow("خط الطول غير صالح");
+    expect(() => setLocation(s, "merchants", "M-99", 33.4, 43.3)).toThrow("السجل غير موجود على الخريطة");
   });
 });

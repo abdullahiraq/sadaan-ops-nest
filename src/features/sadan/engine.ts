@@ -32,6 +32,12 @@ export function processPayment(state: State, id: string): State {
  for(const item of o.items){if(item.available&&o.subs.find(s=>s.merchantId===item.merchantId)?.status!=='ملغى'){const p=next.products.find(p=>p.id===item.productId);if(p){if(p.stock<item.quantity)throw new Error('المخزون غير كافٍ');p.stock-=item.quantity;}}}o.paid=true;return next;
 }
 export function refundOrder(state:State,id:string):State {const next=structuredClone(state);const o=next.orders.find(o=>o.id===id);if(!o||!o.paid||o.refunded)throw new Error('لا يوجد دفع قابل للاسترداد');const original=next.entries.filter(e=>e.orderId===id);for(const e of original){const entity=e.account==='محفظة العميل'?next.customers.find(c=>c.id===e.entityId):e.account==='محفظة التاجر'?next.merchants.find(c=>c.id===e.entityId):e.account==='محفظة المندوب'||e.account==='عهدة المندوب'?next.drivers.find(c=>c.id===e.entityId):undefined;const before=entity?(e.account==='عهدة المندوب'?entity.cash:entity.wallet):0;if(entity){if(e.account==='عهدة المندوب')entity.cash-=e.amount;else entity.wallet-=e.amount;}next.entries.push({...e,id:uid('RF'),date:new Date().toISOString(),type:'استرداد · '+e.type,amount:-e.amount,before,after:before-e.amount});}for(const i of o.items){const p=next.products.find(p=>p.id===i.productId);if(p&&i.available&&o.subs.find(s=>s.merchantId===i.merchantId)?.status!=='ملغى')p.stock+=i.quantity;}o.refunded=true;o.status='مرتجع';return next;}
+export function setLocation(state:State,kind:'merchants'|'drivers'|'customers',id:string,lat:number,lng:number):State{
+ if(!Number.isFinite(lat)||lat<-90||lat>90)throw new Error('خط العرض غير صالح');
+ if(!Number.isFinite(lng)||lng<-180||lng>180)throw new Error('خط الطول غير صالح');
+ const next=structuredClone(state);const entity=next[kind].find(e=>e.id===id);if(!entity)throw new Error('السجل غير موجود على الخريطة');
+ entity.lat=lat;entity.lng=lng;return next;
+}
 const merchantNames=['ماركت البركة','سوبر ماركت الرافدين','قصابة الخير','خضروات الريف','فواكه الجنة','مكتبة الأفق','موبايلات النور','ماركت السلام','مكتبة القلم','أسواق الرمادي'];
 const firstNames=['أحمد','محمد','علي','عمر','حسن','مصطفى','عبدالله','سيف','يوسف','حيدر'];
 export function seed():State {
