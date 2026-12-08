@@ -99,6 +99,28 @@ export function setLocation(state:State,kind:'merchants'|'drivers'|'customers',i
  entity.lat=lat;entity.lng=lng;return next;
 }
 const merchantNames=['ماركت البركة','سوبر ماركت الرافدين','قصابة الخير','خضروات الريف','فواكه الجنة','مكتبة الأفق','موبايلات النور','ماركت السلام','مكتبة القلم','أسواق الرمادي'];
+export type MapPeriod = 'all' | 'today' | '7' | '30';
+export const hasMapLocation = (entity: {lat:number;lng:number}) => Number.isFinite(entity.lat) && Number.isFinite(entity.lng) && Math.abs(entity.lat)<=90 && Math.abs(entity.lng)<=180 && !(entity.lat===0 && entity.lng===0);
+export function mapAnalytics(state: Pick<State,'customers'|'orders'>, period: MapPeriod = 'all', now = new Date()) {
+ const start=new Date(now);start.setHours(0,0,0,0);
+ if(period==='7'||period==='30')start.setDate(start.getDate()-Number(period)+1);
+ const orders=state.orders.filter(o=>period==='all'||(new Date(o.date)>=start&&new Date(o.date)<=now));
+ const counts=new Map<string,number>();for(const order of orders)counts.set(order.customerId,(counts.get(order.customerId)??0)+1);
+ const areas=new Map<string,{name:string;customers:number;orders:number}>();
+ const cells=new Map<string,{id:string;lat:number;lng:number;customers:number;orders:number;areas:Set<string>}>();
+ const customers=state.customers.map(customer=>{
+  const area=customer.category.trim()||'منطقة غير محددة';const orderCount=counts.get(customer.id)??0;
+  const row=areas.get(area)??{name:area,customers:0,orders:0};row.customers++;row.orders+=orderCount;areas.set(area,row);
+  return {...customer,area,orderCount};
+ });
+ for(const customer of customers.filter(hasMapLocation)){
+  const y=Math.floor(customer.lat/.01),x=Math.floor(customer.lng/.012),id=`${y}:${x}`;
+  const cell=cells.get(id)??{id,lat:(y+.5)*.01,lng:(x+.5)*.012,customers:0,orders:0,areas:new Set<string>()};
+  cell.customers++;cell.orders+=customer.orderCount;cell.areas.add(customer.area);cells.set(id,cell);
+ }
+ const located=customers.filter(hasMapLocation);
+ return {customers,orders,areas:[...areas.values()],cells:[...cells.values()].map(c=>({...c,areas:[...c.areas]})),locatedCustomers:located.length,locatedOrders:located.reduce((sum,c)=>sum+c.orderCount,0),unlocatedCustomers:customers.length-located.length,unlocatedOrders:orders.length-located.reduce((sum,c)=>sum+c.orderCount,0)};
+}
 const firstNames=['أحمد','محمد','علي','عمر','حسن','مصطفى','عبدالله','سيف','يوسف','حيدر'];
 export function seed():State {
  const entity=(id:string,name:string,index:number,category:string,wallet:number):Entity=>({id,name,phone:`0770${String(1230000+index).padStart(7,'0')}`,category,active:true,wallet,cash:0,commission:category==='مكتبة'?10:category==='موبايلات'?6:4,lat:33.425+Math.sin(index)*.018,lng:43.298+Math.cos(index)*.025});
