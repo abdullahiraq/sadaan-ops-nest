@@ -27,6 +27,50 @@ export function estimateOrderDeliveryMinutes(order:Order,merchants:Entity[],cust
  return estimates.length?Math.max(...estimates):null;
 }
 export function settlement(sales: number, rate: number, step: number) { const commission = sales*rate/100; const entitlement = sales-commission; const payable = step > 0 ? Math.ceil(entitlement/step)*step : entitlement; return { commission, entitlement, payable, rounding: payable-entitlement }; }
+export type MerchantAccountSummary = {
+ merchantId: string;
+ name: string;
+ commissionRate: number;
+ orders: number;
+ sales: number;
+ commission: number;
+ rounding: number;
+ settlement: number;
+ electronicSettlement: number;
+ cashSettlement: number;
+ wallet: number;
+};
+export function merchantOrderSales(order: Order, merchantId: string) {
+ const sub=order.subs.find(s=>s.merchantId===merchantId);
+ if(!sub||sub.status==='ملغى')return 0;
+ const gross=order.items.filter(i=>i.available&&i.merchantId===merchantId).reduce((sum,i)=>sum+i.price*i.quantity,0);
+ const orderProducts=totals(order).products;
+ return gross-(orderProducts?totals(order).discount*gross/orderProducts:0);
+}
+const isReversibleType=(entry:Entry,type:string)=>entry.type===type||entry.type===`استرداد · ${type}`;
+export function merchantAccountSummaries(state: State, from: Date|null=null, merchantId='all'): MerchantAccountSummary[] {
+ const merchants=state.merchants.filter(m=>merchantId==='all'||m.id===merchantId);
+ const paidOrders=state.orders.filter(o=>o.paid&&!o.refunded&&(!from||new Date(o.date)>=from));
+ const entries=state.entries.filter(e=>!from||new Date(e.date)>=from);
+ return merchants.map(merchant=>{
+  const orders=paidOrders.filter(o=>o.subs.some(s=>s.merchantId===merchant.id&&s.status!=='ملغى'));
+  const merchantEntries=entries.filter(e=>e.entityId===merchant.id);
+  const sum=(predicate:(entry:Entry)=>boolean)=>merchantEntries.filter(predicate).reduce((total,e)=>total+e.amount,0);
+  return {
+   merchantId:merchant.id,
+   name:merchant.name,
+   commissionRate:merchant.commission,
+   orders:orders.length,
+   sales:orders.reduce((total,o)=>total+merchantOrderSales(o,merchant.id),0),
+   commission:sum(e=>isReversibleType(e,'عمولة التاجر')),
+   rounding:sum(e=>isReversibleType(e,'تكلفة تقريب مستحق التاجر')),
+   settlement:sum(e=>isReversibleType(e,'مستحق فاتورة إلكترونية')||isReversibleType(e,'مستحق التاجر المدفوع')),
+   electronicSettlement:sum(e=>e.account==='محفظة التاجر'&&isReversibleType(e,'مستحق فاتورة إلكترونية')),
+   cashSettlement:sum(e=>e.account==='تسويات نقدية للتجار'&&isReversibleType(e,'مستحق التاجر المدفوع')),
+   wallet:merchant.wallet,
+  };
+ });
+}
 export function createOrder(state: State, customerId: string, items: Item[], payment: string): Order {
  if(!state.customers.some(c=>c.id===customerId)) throw new Error('اختر عميلاً');
  if(!items.length || items.some(i=>i.quantity<1 || i.quantity> (state.products.find(p=>p.id===i.productId)?.stock ?? 0))) throw new Error('تحقق من الكميات المتوفرة');
